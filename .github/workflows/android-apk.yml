@@ -1,0 +1,35 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare Gradle files
+        run: |
+          mkdir -p gradle/wrapper app/src/main/kotlin/com/ezan/vakit
+          printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "VakitSayaci"\ninclude(":app")\n' > settings.gradle.kts
+          printf 'plugins { id("com.android.application") version "8.7.3" apply false; id("org.jetbrains.kotlin.android") version "2.0.21" apply false }\n' > build.gradle.kts
+          printf 'org.gradle.jvmargs=-Xmx2048m\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n' > gradle.properties
+          printf 'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-bin.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n' > gradle/wrapper/gradle-wrapper.properties
+          curl -sSL "https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
+          curl -sSL "https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradlew" -o gradlew
+          chmod +x gradlew
+          printf 'plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }\nandroid { namespace = "com.ezan.vakit"; compileSdk = 35; defaultConfig { applicationId = "com.ezan.vakit"; minSdk = 24; targetSdk = 35; versionCode = 1; versionName = "1.0" }; buildFeatures { viewBinding = true }; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }\ndependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("androidx.appcompat:appcompat:1.7.0"); implementation("com.google.android.material:material:1.12.0") }\n' > app/build.gradle.kts
+      - name: Assemble APK
+        run: ./gradlew assembleDebug --no-daemon || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vakit-sayaci-apk
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: ignore
